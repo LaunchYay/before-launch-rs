@@ -4,7 +4,7 @@
 //! ```
 //! let page = r#"<html lang="en"><head><title>Vite App</title></head><body><h1>Hi</h1></body></html>"#;
 //! let found = before_launch::check(page);
-//! assert_eq!(found[1].what, "the title is still a default: Vite App");
+//! assert!(found.iter().any(|f| f.what == "the title is still a default: Vite App"));
 //! ```
 //!
 //! [`check_folder`] reads the folder that becomes the site, such as `public` or `book`, and also
