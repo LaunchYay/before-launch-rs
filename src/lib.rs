@@ -42,13 +42,22 @@ pub struct Finding {
     pub column: usize,
 }
 
-impl fmt::Display for Finding {
+impl fmt::Display for Level {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let level = match self.level {
+        f.write_str(match self {
             Level::Mend => "MEND",
             Level::Look => "look",
-        };
-        write!(f, "{}:{}  {}  {}", self.line, self.column, level, self.what)
+        })
+    }
+}
+
+impl fmt::Display for Finding {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{}:{}  {}  {}",
+            self.line, self.column, self.level, self.what
+        )
     }
 }
 
@@ -69,11 +78,9 @@ static DEFAULT: LazyLock<Regex> = LazyLock::new(|| {
     )
 });
 /// "todo" is Spanish for "all", so only the capitals count.
-static LEFT_OVER: LazyLock<Regex> =
-    LazyLock::new(|| re(r"(?i:lorem ipsum)|\bTODO\b|\bFIXME\b"));
-static EXAMPLE: LazyLock<Regex> = LazyLock::new(|| {
-    re(r"(?i)your (?:company|product|tagline) here|john doe|jane doe|acme inc")
-});
+static LEFT_OVER: LazyLock<Regex> = LazyLock::new(|| re(r"(?i:lorem ipsum)|\bTODO\b|\bFIXME\b"));
+static EXAMPLE: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)your (?:company|product|tagline) here|john doe|jane doe|acme inc"));
 static OWN_COMPUTER: LazyLock<Regex> = LazyLock::new(|| {
     re(
         r"(?i)^(?:https?:)?//(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|[\w.-]+\.(?:test|local|localhost))(?:[:/?#]|$)|^file:",
@@ -245,14 +252,19 @@ fn look(html: &str, folder: Option<&Path>, root: Option<&Path>) -> Vec<Finding> 
         let name = tag.get("property").or_else(|| tag.get("name"));
         if let Some(name) = name.filter(|n| !n.is_empty()) {
             let content = tag.get("content").unwrap_or("").trim();
-            meta.entry(name.to_lowercase())
-                .or_insert((content, tag.at));
+            meta.entry(name.to_lowercase()).or_insert((content, tag.at));
         }
     }
 
-    // A layout or a partial has no head of its own: what it lacks may stand somewhere else
+    // A layout or a partial has no head of its own: what it lacks may stand somewhere else.
+    // A page that sends you on at once is seen by nobody.
+    let sends_on = page.tags.iter().any(|t| {
+        t.name == "meta"
+            && t.get("http-equiv")
+                .is_some_and(|v| v.eq_ignore_ascii_case("refresh"))
+    });
     let first = |name: &str| page.tags.iter().find(|t| t.name == name);
-    if let (Some(html), Some(head)) = (first("html"), first("head")) {
+    if let (Some(html), Some(head), false) = (first("html"), first("head"), sends_on) {
         whole_page(&page, html, head.at, &meta, &mut found);
     }
     for name in ["robots", "googlebot"] {
@@ -287,9 +299,12 @@ fn whole_page(
     meta: &HashMap<String, (&str, usize)>,
     found: &mut Found,
 ) {
-    let (title, at) = page.title.as_ref().map_or((String::new(), head), |(t, at)| {
-        (t.split_whitespace().collect::<Vec<_>>().join(" "), *at)
-    });
+    let (title, at) = page
+        .title
+        .as_ref()
+        .map_or((String::new(), head), |(t, at)| {
+            (t.split_whitespace().collect::<Vec<_>>().join(" "), *at)
+        });
     if title.is_empty() {
         found.mend(
             at,
@@ -425,7 +440,9 @@ fn without_dots(path: &Path) -> PathBuf {
     for part in path.components() {
         match part {
             Component::CurDir => {}
-            Component::ParentDir if matches!(out.components().next_back(), Some(Component::Normal(_))) => {
+            Component::ParentDir
+                if matches!(out.components().next_back(), Some(Component::Normal(_))) =>
+            {
                 out.pop();
             }
             _ => out.push(part),
