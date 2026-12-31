@@ -31,13 +31,13 @@ jobs:
           git clone -q --depth 1 --branch v0.4.52 https://github.com/rust-lang/mdBook book && ./mdbook build book/guide
           cargo run -q -- $(find book/guide -name index.html -printf '%h\n' | head -1) > out.txt || true
           { echo '```'; head -c 6000 out.txt; echo; tail -1 out.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
-      - run: rm -rf book mdbook out.txt; cargo fmt && { git diff > format.patch; cargo package --allow-dirty; }
+      - run: rm -rf book mdbook out.txt; cargo fmt && { git diff > target/format.patch; cargo package --allow-dirty; }
       - uses: actions/upload-artifact@v4
         if: matrix.os == 'ubuntu-latest' && matrix.rust == 'stable'
         with:
           name: package
           path: |
             target/package/*.crate
-            format.patch
+            target/format.patch
             src/*.rs
             tests/*.rs
