@@ -16,6 +16,8 @@ public/index.html
 
 `MEND` hurts a launch, `look` needs your judgment. It only reads, and nothing goes over the network.
 
+What stands in more than three pages comes from their layout, so it is told once, with the number of pages.
+
 ## Install
 
 ```
