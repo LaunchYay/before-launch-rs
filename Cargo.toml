@@ -1,0 +1,17 @@
+[package]
+name = "before-launch"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Names what visitors, chat apps and search engines would trip over in the pages of a built site: default titles, forgotten noindex, localhost links, missing files."
+homepage = "https://launchyay.com/check"
+documentation = "https://docs.rs/before-launch"
+repository = "https://github.com/LaunchYay/before-launch-rs"
+readme = "README.md"
+license = "MIT"
+keywords = ["html", "static-site", "lint", "broken-links", "launch"]
+categories = ["command-line-utilities", "web-programming", "development-tools"]
+exclude = [".github"]
+
+[dependencies]
+regex = "1"
