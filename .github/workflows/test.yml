@@ -1,0 +1,43 @@
+name: test
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, rust: stable }
+          - { os: ubuntu-latest, rust: "1.85" }
+          - { os: windows-latest, rust: stable }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install ${{ matrix.rust }} --profile minimal --component clippy --component rustfmt && rustup default ${{ matrix.rust }}
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
+      - run: cargo run -q -- --github tests/site || test $? = 1
+      - name: a real site, the book of mdBook
+        if: matrix.os == 'ubuntu-latest' && matrix.rust == 'stable'
+        run: |
+          curl -sL https://github.com/rust-lang/mdBook/releases/download/v0.4.52/mdbook-v0.4.52-x86_64-unknown-linux-gnu.tar.gz | tar xz
+          git clone -q --depth 1 --branch v0.4.52 https://github.com/rust-lang/mdBook book && ./mdbook build book/guide
+          cargo run -q -- $(find book/guide -name index.html -printf '%h\n' | head -1) > out.txt || true
+          { echo '```'; head -c 6000 out.txt; echo; tail -1 out.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - run: rm -rf book mdbook out.txt; cargo fmt && { git diff > format.patch; cargo package --allow-dirty; }
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest' && matrix.rust == 'stable'
+        with:
+          name: package
+          path: |
+            target/package/*.crate
+            format.patch
+            src/*.rs
+            tests/*.rs
